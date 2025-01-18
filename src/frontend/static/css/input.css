@@ -1,0 +1,113 @@
+body {
+    font-family: 'Crimson Text', serif;
+    background: linear-gradient(135deg, #1a472a 0%, #2d5a4d 100%);
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    color: #e8f3e8;
+    background-size: 400% 400%;
+    animation: forestAmbience 15s ease infinite;
+}
+
+#chat-container {
+    flex: 1;
+    overflow-y: auto;
+}
+
+#input-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(29, 53, 41, 0.95);
+    padding: 20px;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+input[type="text"] {
+    flex: 1 1 100%;
+    padding: 12px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 25px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e8f3e8;
+    font-size: 16px;
+    transition: all 0.3s ease;
+}
+
+input[type="text"]:focus {
+    outline: none;
+    border-color: rgba(144, 238, 144, 0.5);
+    box-shadow: 0 0 15px rgba(144, 238, 144, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+button {
+    flex: 1 1 calc(25% - 12px);
+    padding: 12px;
+    border: none;
+    border-radius: 25px;
+    background-color: #4CAF50;
+    color: white;
+    cursor: pointer;
+    font-size: 15px;
+    transition: all 0.3s ease;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+button:hover {
+    background-color: #45a049;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(76, 175, 80, 0.2);
+}
+
+button#send-button {
+    background-color: #66bb6a;
+}
+
+button#send-button.disabled {
+    background-color: gray;
+    pointer-events: none;
+}
+
+button#record-button {
+    background-color: #81c784;
+}
+
+button#record-button.stop {
+    background-color: #ef5350;
+}
+
+@keyframes loading {
+    0% { content: '🌱'; }
+    33% { content: '🌿'; }
+    66% { content: '🍃'; }
+    100% { content: '🌱'; }
+}
+
+.loading-dots::after {
+    content: '🌱';
+    display: inline-block;
+    animation: loading 2s infinite;
+}
+
+@keyframes forestAmbience {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
