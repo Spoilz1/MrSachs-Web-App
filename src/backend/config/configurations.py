@@ -3,7 +3,7 @@ import os
 
 class Configurations:
     def __init__(self):
-        self.API_KEY = os.getenv("OPENAI_API_KEY")
+        self.API_KEY = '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'
         if not self.API_KEY:
             raise ValueError("API key not found. Please set the OPENAI_API_KEY environment variable.")
         self.headers = {

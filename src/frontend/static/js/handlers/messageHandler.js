@@ -9,6 +9,9 @@ const messageHandler = {
         this.clearButton.addEventListener('click', this.clear.bind(this));
         this.sendButton.addEventListener('click', this.sendMessage.bind(this));
         this.messageInput.addEventListener('keydown', this.handleKeyPress.bind(this));
+        this.messageInput.addEventListener('input', this.autoResize.bind(this));
+        // Set initial height
+        this.autoResize({ target: this.messageInput });
     },
     handleKeyPress: function(event) {
         if (event.key === 'Enter') {
@@ -19,6 +22,7 @@ const messageHandler = {
         if (message === 400) {
             return;
         }
+
         const messageDiv = document.createElement('div');
         if (sender === 'user') {
             messageDiv.className = 'User';
@@ -28,9 +32,14 @@ const messageHandler = {
             const lastElement = this.chatContainer.lastElementChild;
             messageDiv.className = lastElement && lastElement.className === 'User' ? 'Agent' : 'User';
         }
+        
+        // Process code blocks first, then LaTeX
+        message = codeblockHandler.process(message);
         messageDiv.innerHTML = latexHandler.process(message);
         this.chatContainer.appendChild(messageDiv);
+        this.chatContainer.scrollTop = this.chatContainer.scrollHeight;
     },
+
     clear: function() { 
         this.chatContainer.innerHTML = '';
         try { 
@@ -50,12 +59,14 @@ const messageHandler = {
         if (messageInputValue) {
             this.add(messageInputValue, 'user');
             this.messageInput.value = '';
+            this.autoResize({ target: this.messageInput }); // Add this line
+            this.messageInput.blur(); // Add this line to blur the input field
             formData.append('message', messageInputValue);
         }
 
         try {
             this.isResponding = true;
-            this.sendButton.innerText = "Processing";
+            this.sendButton.innerText = "";
             const dots = document.createElement('span');
             dots.className = 'loading-dots';
             this.sendButton.appendChild(dots);
@@ -78,6 +89,25 @@ const messageHandler = {
             this.isResponding = false;
             this.sendButton.innerText = "Send";
             this.sendButton.classList.remove('disabled');
+        }
+    },
+    autoResize: function(event) {
+        const textarea = event.target;
+        const inputArea = document.getElementById('input-area');
+
+        // Reset height to auto to calculate the scrollHeight
+        textarea.style.height = 'auto';
+        const maxHeight = parseInt(getComputedStyle(textarea).getPropertyValue('max-height')) || 150;
+        const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+
+        textarea.style.height = newHeight + 'px';
+
+        // Toggle scrollbar based on max height
+        if (textarea.scrollHeight > maxHeight) { // Match the maxHeight
+            textarea.classList.add('scrollable');
+            // Optionally, adjust input-area styles if needed
+        } else {
+            textarea.classList.remove('scrollable');
         }
     },
     renderLatexDocument: function(latexCode) {

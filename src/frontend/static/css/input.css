@@ -10,30 +10,31 @@ body {
     color: #e8f3e8;
     background-size: 400% 400%;
     animation: forestAmbience 15s ease infinite;
+    height: -webkit-fill-available; /* Add this for iOS */
+    min-height: -webkit-fill-available; /* Add this for iOS */
 }
 
-#chat-container {
-    flex: 1;
-    overflow-y: auto;
-}
 
 #input-area {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 20px;
-    position: fixed;
+    position: absolute; 
     bottom: 0;
     left: 0;
     right: 0;
-    background: rgba(29, 53, 41, 0.95);
+    background: rgba(29, 53, 41, 0.681);
     padding: 20px;
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
     backdrop-filter: blur(8px);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
-input[type="text"] {
+textarea#message-input {
     flex: 1 1 100%;
     padding: 12px 18px;
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -41,14 +42,30 @@ input[type="text"] {
     background: rgba(255, 255, 255, 0.05);
     color: #e8f3e8;
     font-size: 16px;
-    transition: all 0.3s ease;
+    transition: all 0.3s ease, height 0.2s ease-in-out;
+    resize: none;
+    min-height: 45px;
+    max-height: 60vh;  
+    overflow-y: hidden; /* Hide scrollbar until needed */
+    line-height: 21px;
+    box-sizing: border-box;
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    height: auto;       /* Allow height to be dynamic */
 }
 
-input[type="text"]:focus {
+textarea#message-input.scrollable {
+    overflow-y: auto;
+}
+
+textarea#message-input:focus {
     outline: none;
     border-color: rgba(144, 238, 144, 0.5);
     box-shadow: 0 0 15px rgba(144, 238, 144, 0.2);
     background: rgba(255, 255, 255, 0.1);
+    caret-color: #4CAF50;
 }
 
 button {
@@ -68,6 +85,9 @@ button:hover {
     background-color: #45a049;
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(76, 175, 80, 0.2);
+}
+button:active {
+    transform: translateY(2px);
 }
 
 button#send-button {
@@ -111,3 +131,32 @@ button#record-button.stop {
         background-position: 0% 50%;
     }
 }
+
+@supports (-webkit-touch-callout: none) {
+    /* iOS specific styles */
+    body {
+        height: 100vh; /* fallback */
+        height: -webkit-fill-available;
+    }
+    
+    #input-area {
+        bottom: env(safe-area-inset-bottom); /* Respect safe area on newer iOS devices */
+    }
+}
+
+
+textarea#message-input::-webkit-scrollbar {
+    width: 8px;
+}
+
+
+textarea#message-input::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+}
+
+textarea#message-input::-webkit-scrollbar-thumb {
+    background: rgba(144, 238, 144, 0.3);
+    border-radius: 4px;
+}
+

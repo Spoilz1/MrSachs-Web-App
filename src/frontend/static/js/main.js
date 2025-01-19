@@ -3,5 +3,5 @@ document.addEventListener('DOMContentLoaded', () => {
     audioHandler.init();
     messageHandler.init();
     latexHandler.init();
-
+    codeblockHandler.init();
 });

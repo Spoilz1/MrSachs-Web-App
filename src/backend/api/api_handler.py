@@ -14,11 +14,11 @@ class APIHandler:
 
         # send post
         response = rq.post(url=self.url, headers=self.headers, json=model_parameters)
-
+        print(response.json())
         if response.status_code == 200: 
             return response.json()
-        print(f"ERROR: {response.json()}")
-        return
+        else:
+            return f"api send request error, this could indicate bad input or a server error. Status code: {response.status_code}"
     
 
 

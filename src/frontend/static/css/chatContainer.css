@@ -6,10 +6,13 @@
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 15px;
-    max-height: 75vh;
+    max-height: 20%;
     overflow-y: auto;
     backdrop-filter: blur(10px);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    margin-top: 10px; 
+    flex: 1;
+    margin-bottom: 180px; 
 }
 
 /* Mystical scrollbar styling */
@@ -40,16 +43,47 @@
 }
 
 .Agent {
-    align-self: flex-start;
+    align-self: center;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 100%);
     color: #e8f3e8;
     padding: 12px 18px;
-    border-radius: 18px 18px 18px 0;
+    border-radius: 18px;
     max-width: 60%;
     word-wrap: break-word;
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     animation: messageGrow 0.3s ease-out;
+}
+
+.Agent pre, .User pre {
+    margin: 8px 0;
+    border-radius: 8px;
+    overflow-x: auto;
+}
+
+.Agent code, .User code {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.9em;
+}
+
+.inline-code {
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+
+pre code.hljs {
+    padding: 1em;
+    background: linear-gradient(135deg, rgb(252, 244, 244) 0%, rgb(223, 221, 221) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+pre, code {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE 10+ */
+}
+
+pre::-webkit-scrollbar, code::-webkit-scrollbar {
+    display: none; /* Safari and Chrome */
 }
 
 @keyframes messageGrow {

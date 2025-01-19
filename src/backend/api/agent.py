@@ -12,8 +12,9 @@ class Agent:
         self.messages = [{"role": "system", "content": self.system_message}]
         self.functions = functions_handler
         self.model = model
-        self.tool_recursions = {"current": 0, "max": 5}  # Added max recursions
+        self.tool_recursions = {"current": 0, "max": 15}  # Added max recursions
         self.audio_player = AudioPlayback()
+        self.modality = 'text'
         
 
     def get_identifier(self): 
@@ -21,6 +22,7 @@ class Agent:
     
     def clear_messages(self): 
         self.messages = [{"role": "system", "content": self.system_message}]
+        self.modality = 'text'
 
     def chat(self, input_data: list=None):
         
@@ -28,16 +30,16 @@ class Agent:
         if input_data:
             self.messages.append({"role": "user", "content": input_data})
 
-        self.model_parameters = {'model': self.model, 'messages': self.messages, 'temperature': 0}
+        self.model_parameters = {'model': self.model, 'messages': self.messages, 'temperature': 0, "max_tokens": 8096}
         
         
-        if input_data and any([item['type'] == 'input_audio' for item in input_data]):
+        if input_data and any([item['type'] == 'input_audio' for item in input_data]) or self.modality == 'audio':
             print("Audio input detected")
+            self.modality = 'audio' 
             self.model_parameters['model'] = "gpt-4o-audio-preview"
-            self.model = "gpt-4o-audio-preview"
             self.model_parameters['audio'] = {'voice': 'alloy', 'format': 'wav'}
             self.model_parameters['modalities'] = ['text']
-
+        
         
         if self.functions: 
             self.model_parameters['tools'] = self.functions.get_tools()
@@ -45,6 +47,8 @@ class Agent:
 
 
         model_response = self.api_handler.send_request(self.model_parameters)
+
+        #print(model_response)
 
         if not model_response or "error" in model_response:
             time.sleep(1)

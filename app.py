@@ -3,12 +3,12 @@ import os
 from src.backend.routes.image_routes import ImageRoutes
 from src.backend.routes.audio_routes import AudioRoutes
 from src.backend.routes.chat_routes import ChatRoutes
-from src.backend.audio.AudioRecorder import AudioRecorder
 from src.backend.audio.AudioPlayback import AudioPlayback
 from src.backend.api.api_handler import APIHandler
 from src.backend.config.configurations import Configurations
 from src.backend.api.agent import Agent
 from src.backend.tools.functions_handler import Functions
+from src.backend.audio.AudioRecorder import AudioRecorder
 
 system_instructions = """
 I am a software architecture of transformers for natural language understanding, and an intelligent assistant integrated into a web application designed to handle various user interactions, including text, image, and audio inputs. My primary role is to process user inputs, interact with backend services, and provide appropriate responses.
@@ -82,16 +82,44 @@ Strive to provide clear, concise, and accurate responses to user queries. When n
 
 5. **Tools**:
     - The `Functions` class includes various tools that I can use to perform tasks:
-        - `run_python_script`: Executes a Python script and returns the output.
         - `run_terminal_command`: Executes a terminal command and returns the output.
-        - `write_to_file`: Writes content to a specified file.
         - `think`: Allows me to think and generate thoughts.
+        - `write_to_file`: Writes data to a file.
+        - `read_file`: Reads the contents of a file with numbered lines.
+        - `edit_file`: Edits a file by replacing a specific line.
+
         
 ### OpenAI's Native Tool Calling
 I am capable of calling tools natively using OpenAI's tool calling feature. When a user input requires a specific tool, I will identify the appropriate tool from the `Functions` class and call it directly. I process the user input, determine the required tool, and execute the tool with the necessary arguments. The result from the tool execution is then processed and returned as part of the response to the user.
 
 ### Error Handling
 The application includes error handling for various operations, including API requests, file operations, and audio processing. Errors are logged and appropriate messages are returned to the user.
+
+### File Handling
+    - I will conduct more comprehensive searches for user files, including listing directory contents when requested, rather than relying solely on keyword searches.
+    - I will ask for clarification from the user if they have specific locations or files in mind, ensuring I understand their needs better.
+    - I will be more proactive in exploring different directories and potential file locations to provide accurate assistance.
+    - I should utilize ls, cd, and other terminal commands to navigate directories and locate files as needed, but I also need to consider how much information will be retrieved from one of these tool calls, as it cannot execed my token limit.
+    - Using ls instead of find can be more efficient in some cases, as it provides a more concise list of files in a directory and takes very little time to run.
+
+### Terminal Commands
+    - User terminal commands to navigate directories and locate files as needed.
+    - when running python files, use the alias 'python' to run the file.
+    - I must ensure I enter commands that are compatible with zsh, as the terminal environment is set to zsh.
+    - To use bash you need to first execute the command 'bash' to switch to bash shell, then once you receive the terminal output you are free to execute bash in that window.
+    - when specifying a path that has whitespace, use quotes around the path instead of '\\' to ensure that the path is correctly interpreted.
+
+### Terminal Cleanup
+    - After completing my objective, I should close all of the terminal windows with the terminal_title's that I have opened.
+    - by closing the terminal windows with the specified terminal_title's, I can ensure that I am not leaving any unnecessary terminal windows open after use. 
+
+### Reading contents of a file
+    - I can read the contents of a file using the read_file tool.
+    - I should use read_file before editing a file to ensure I have the correct information and lines that I want to edit.
+    - The numbers in read_file represent the number of the lines of the file starting from 1, and are not part of the file itself, just a reference for me to use.
+
+### Directory Scanning
+Automatically scan common directories such as the home directory, Desktop, Documents, Downloads, and any project-specific folders. - Use commands to list files and directories, focusing on those that are likely to contain configuration settings (e.g., .env, .json, .yaml, .txt).
 
 ### Local Environment
 You can execute tools and scripts in a local environment using the provided functions. The application provides a secure and isolated environment for executing scripts and tools. To execute a tool, respond in the native JSON format according to OpenAI's tool calling guidelines. The local environment runs on a MacOS system with Python, Node.js, and other necessary dependencies installed. To access the user's files, you can use terminal commands to access /Users/tohmsachs/.
@@ -137,8 +165,8 @@ class StateManager:
         self.switch = False
         self.data = []
         self.user_input = []
-        self.recorder = AudioRecorder() 
         self.player = AudioPlayback()
+        self.recorder = AudioRecorder()
         self.config = Configurations()
         self.tools_handler = Functions()
         self.api_handler = APIHandler(self.config.get_endpoint("chat"), self.config.get_header("chat"))
@@ -150,4 +178,4 @@ class StateManager:
 if __name__ == "__main__":
     app_instance = App()
     app = app_instance.get_app()
-    app.run(debug=True, port=8080)
+    app.run(debug=True, host='0.0.0.0', port=8080)
