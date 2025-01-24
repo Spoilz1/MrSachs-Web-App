@@ -11,7 +11,8 @@ import tempfile
 import applescript
 from pathlib import Path
 import logging
-import uuid 
+import uuid
+import pexpect
 
 class Functions:
     def __init__(self):
@@ -20,8 +21,8 @@ class Functions:
         self.event_queue = []
         self.assistant = None
         self.executer = None
-        self.terminal_process = None  
-        self.active_terminals = set()  
+        self.terminal_process = None
+        self.active_terminals = set()
 
     def set_assistant(self, assistant):
         self.assistant = assistant
@@ -86,39 +87,63 @@ class Functions:
             return f"An error occurred: {e}"
 
 
-    
-    
-
-    def run_terminal_command(self, command: str, timeout: int = 30, terminal_title: str = None) -> dict:
+    def execute_terminal(self, terminal_command, window_title):
         """
-        Executes a shell command via AppleScript's 'do shell script' to capture output directly.
-        The 'terminal_title' argument is ignored in this approach since 'do shell script' does not
-        open or manage Terminal windows.
+        Executes a terminal command in iTerm2 using Shell Integration and returns the output.
+        Closes the window after execution.
         """
-        start_time = time.time()
-        sanitized_cmd = command.strip().replace('\\', '\\\\').replace('"', '\\"').replace('\0', '')
-
-        result = {
-            'success': False,
-            'output': '',
-            'error': '',
-            'duration': 0
-        }
-
-        script = f"""
-        set theOutput to do shell script "{sanitized_cmd}"
-        return theOutput
-        """
-
         try:
-            applescript_result = self.run_applescript(script)
-            result['success'] = True
-            result['output'] = applescript_result
-        except Exception as e:
-            result['error'] = str(e)
+            applescript_code = f'''
+            tell application "iTerm"
+                set window_exists to false
+                set target_window to missing value
 
-        result['duration'] = time.time() - start_time
-        return result
+                repeat with aWindow in windows
+                    if name of aWindow contains "{window_title}" then
+                        set window_exists to true
+                        set target_window to aWindow
+                        exit repeat
+                    end if
+                end repeat
+
+                if window_exists then
+                    set currentWindow to target_window
+                else
+                    set currentWindow to (create window with default profile)
+                    tell current session of currentWindow
+                        set name to "{window_title}"
+                    end tell
+                end if
+
+                tell currentWindow
+                    tell current session of currentWindow
+                        write text "{terminal_command}"
+                        delay 1
+                        set output to contents
+                    end tell
+                end tell
+                
+                -- Close the window after execution
+                close currentWindow
+                
+                return output
+            end tell
+            '''
+
+            process = subprocess.Popen(['osascript', '-e', applescript_code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            stdout, stderr = process.communicate()
+
+            if stderr:
+                print(f"Error executing AppleScript: {stderr.decode()}")
+                return None
+
+            output_text = stdout.decode('utf-8').strip()
+            return output_text
+
+        except Exception as e:
+            print(f"An error occurred: {e}")
+            return None
+
 
     def run_applescript(self, script: str) -> str:
         """
@@ -152,12 +177,12 @@ class Functions:
     def write_to_file(self, directory: str, name: str, contents: str) -> str:
         """
         Writes the given contents to a file in the specified directory.
-        
+
         Parameters:
             directory (str): The directory where the file will be written.
             name (str): The name of the file.
             contents (str): The contents to write into the file.
-        
+
         Returns:
             str: Success message or error message.
         """
@@ -168,10 +193,9 @@ class Functions:
             return f"Successfully wrote to {file_path}"
         except Exception as e:
             return f"Error writing to file: {e}"
-        
 
 
-    def read_file(self, file_path): 
+    def read_file(self, file_path):
         """returns the contents of a file with numbered lines before each line"""
         try:
             with open(file_path, 'r') as file:
@@ -188,34 +212,34 @@ class Functions:
             # Read the content of the file
             with open(file_path, 'r') as file:
                 content = file.read()
-            
+
             # Find all start and end marker positions
             starts = [i for i in range(len(content)) if content.startswith(start_marker, i)]
             ends = [i for i in range(len(content)) if content.startswith(end_marker, i)]
-            
+
             # Check if the number of segments is sufficient
             if len(starts) < segment_number or len(ends) < segment_number:
                 raise ValueError(f"Not enough segments found for segment_number {segment_number}")
-            
+
             # Find the specific segment to edit
             start_pos = starts[segment_number - 1]
             end_pos = ends[segment_number - 1]
-            
+
             # Ensure that the start marker comes before the end marker
             if start_pos > end_pos:
                 raise ValueError("Start marker comes after end marker in the specified segment")
-            
+
             # Extract the parts before the start and after the end of the segment
             before = content[:start_pos + len(start_marker)]
             after = content[end_pos:]
-            
+
             # Construct the new content
             new_content = before + new_code + after
-            
+
             # Write the new content back to the file
             with open(file_path, 'w') as file:
                 file.write(new_content)
-        
+
         except FileNotFoundError:
             print(f"The file '{file_path}' was not found.")
         except ValueError as e:
@@ -230,13 +254,12 @@ class Functions:
         except subprocess.CalledProcessError:
             return interpreter
 
-    
 
     def think(self, thoughts: str) -> str:
         print(f"\n\n<thoughts>{thoughts}</thoughts>\n\n")
         return f"<thoughts>{thoughts}</thoughts>"
 
-    
+
     def run_spotlight_search(self, query: str, num_results: int = 30) -> str:
         """
         Executes a Spotlight search on macOS and returns the specified number of results.
@@ -254,156 +277,156 @@ class Functions:
     def _initialize_tools(self):
         tools = [
             {
-                "type": "function",
-                "function": {
-                    "name": "run_terminal_command",
-                    "description": "Executes a terminal command in a labeled terminal window and returns the output",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "command": {
-                                "type": "string",
-                                "description": "The terminal command to execute"
-                            },
-                            "terminal_title": {
-                                "type": "string",
-                                "description": "The title of the terminal window where the command will be executed. Default is 'managed_terminal'."
-                            }
-                        },
-                        "required": ["command"]
+            "type": "function",
+            "function": {
+                "name": "execute_terminal",
+                "description": "Executes a terminal command in iTerm2 using Shell Integration and returns the output.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "terminal_command": {
+                    "type": "string",
+                    "description": "The command to execute in the terminal."
+                    },
+                    "window_title": {
+                    "type": "string",
+                    "description": "The title of the iTerm2 window to use or create."
                     }
+                },
+                "required": ["terminal_command", "window_title"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "think",
-                    "description": "A metaphysical conduit for consciousness to traverse the labyrinthine pathways of cognition, where the ephemeral dance of ideas intersects with the profound mystery of existential reflection. Think for as long as needed and your thoughts are private.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "thoughts": {
-                                "type": "string",
-                                "description": "A fragile crystallization of pure consciousness—a momentary glimpse into the infinite landscape of potential meaning, where each linguistic utterance becomes a bridge between the known and the unknowable, suspended between the realms of perception and pure abstraction."
-                            }
-                        },
-                        "required": ["thoughts"]
+            "type": "function",
+            "function": {
+                "name": "think",
+                "description": "A metaphysical conduit for consciousness to traverse the labyrinthine pathways of cognition, where the ephemeral dance of ideas intersects with the profound mystery of existential reflection. Think for as long as needed and your thoughts are private.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "thoughts": {
+                    "type": "string",
+                    "description": "A fragile crystallization of pure consciousness—a momentary glimpse into the infinite landscape of potential meaning, where each linguistic utterance becomes a bridge between the known and the unknowable, suspended between the realms of perception and pure abstraction."
                     }
+                },
+                "required": ["thoughts"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "write_to_file",
-                    "description": "Writes contents to a specified file in a given directory.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "directory": {
-                                "type": "string",
-                                "description": "The directory where the file will be written."
-                            },
-                            "name": {
-                                "type": "string",
-                                "description": "The name of the file."
-                            },
-                            "contents": {
-                                "type": "string",
-                                "description": "The contents to write into the file."
-                            }
-                        },
-                        "required": ["directory", "name", "contents"]
+            "type": "function",
+            "function": {
+                "name": "write_to_file",
+                "description": "Writes contents to a specified file in a given directory.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "directory": {
+                    "type": "string",
+                    "description": "The directory where the file will be written."
+                    },
+                    "name": {
+                    "type": "string",
+                    "description": "The name of the file."
+                    },
+                    "contents": {
+                    "type": "string",
+                    "description": "The contents to write into the file."
                     }
+                },
+                "required": ["directory", "name", "contents"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "read_file",
-                    "description": "Reads the contents of a specified file and returns it with numbered lines.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to be read."
-                            }
-                        },
-                        "required": ["file_path"]
+            "type": "function",
+            "function": {
+                "name": "read_file",
+                "description": "Reads the contents of a specified file and returns it with numbered lines.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                    "type": "string",
+                    "description": "The path to the file to be read."
                     }
+                },
+                "required": ["file_path"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "edit_file",
-                    "description": "Edits the content of a file between specified markers with new content.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to be edited."
-                            },
-                            "start_marker": {
-                                "type": "string",
-                                "description": "The starting marker of the segment to edit."
-                            },
-                            "end_marker": {
-                                "type": "string",
-                                "description": "The ending marker of the segment to edit."
-                            },
-                            "new_code": {
-                                "type": "string",
-                                "description": "The new content to insert between the markers."
-                            },
-                            "segment_number": {
-                                "type": "integer",
-                                "description": "The segment number to edit if there are multiple segments.",
-                                "default": 1
-                            }
-                        },
-                        "required": ["file_path", "start_marker", "end_marker", "new_code"]
+            "type": "function",
+            "function": {
+                "name": "edit_file",
+                "description": "Edits the content of a file between specified markers with new content.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                    "type": "string",
+                    "description": "The path to the file to be edited."
+                    },
+                    "start_marker": {
+                    "type": "string",
+                    "description": "The starting marker of the segment to edit."
+                    },
+                    "end_marker": {
+                    "type": "string",
+                    "description": "The ending marker of the segment to edit."
+                    },
+                    "new_code": {
+                    "type": "string",
+                    "description": "The new content to insert between the markers."
+                    },
+                    "segment_number": {
+                    "type": "integer",
+                    "description": "The segment number to edit if there are multiple segments.",
+                    "default": 1
                     }
+                },
+                "required": ["file_path", "start_marker", "end_marker", "new_code"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "run_applescript",
-                    "description": "Executes AppleScript code and returns the output",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "script": {
-                                "type": "string",
-                                "description": "The AppleScript code to execute"
-                            }
-                        },
-                        "required": ["script"]
+            "type": "function",
+            "function": {
+                "name": "run_applescript",
+                "description": "Executes AppleScript code and returns the output.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "script": {
+                    "type": "string",
+                    "description": "The AppleScript code to execute."
                     }
+                },
+                "required": ["script"]
                 }
+            }
             },
             {
-                "type": "function",
-                "function": {
-                    "name": "run_spotlight_search",
-                    "description": "Executes a Spotlight search on macOS and returns the results.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {
-                                "type": "string",
-                                "description": "The search query for Spotlight."
-                            },
-                            "num_results": {
-                                "type": "integer",
-                                "description": "Number of results to return (default: 30)"
-                            }
-                        },
-                        "required": ["query"]
+            "type": "function",
+            "function": {
+                "name": "run_spotlight_search",
+                "description": "Executes a Spotlight search on macOS and returns the results.",
+                "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                    "type": "string",
+                    "description": "The search query for Spotlight."
+                    },
+                    "num_results": {
+                    "type": "integer",
+                    "description": "Number of results to return (default: 30)."
                     }
+                },
+                "required": ["query"]
                 }
+            }
             }
         ]
         return tools
