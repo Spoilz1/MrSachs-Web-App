@@ -9,6 +9,9 @@ import base64
 import re
 import tempfile
 import applescript
+from pathlib import Path
+import logging
+import uuid 
 
 class Functions:
     def __init__(self):
@@ -17,7 +20,8 @@ class Functions:
         self.event_queue = []
         self.assistant = None
         self.executer = None
-        self.terminal_process = None  # Add this line to store the terminal process
+        self.terminal_process = None  
+        self.active_terminals = set()  
 
     def set_assistant(self, assistant):
         self.assistant = assistant
@@ -81,64 +85,52 @@ class Functions:
         except Exception as e:
             return f"An error occurred: {e}"
 
-    def run_terminal_command(self, command, terminal_title="managed_terminal"):
-        try: 
-            # AppleScript to execute the command in the specified Terminal window
-            applescript = f'''
-            tell application "Terminal"
-                set targetWindow to missing value
-                repeat with w in windows
-                    if custom title of w is "{terminal_title}" then
-                        set targetWindow to w
-                        exit repeat
-                    end if
-                end repeat
-                if targetWindow is missing value then
-                    -- Create new window with the specified title
-                    do script ""  -- This opens a new window
-                    set custom title of front window to "{terminal_title}"
-                    set targetWindow to front window
-                end if
-                -- Run the command in the background (no focus change)
-                do script "{command}; echo 'COMMAND_DONE'" in targetWindow
-            end tell
 
-            -- Wait for the command to complete
-            repeat
-                delay 0.5
-                tell application "Terminal"
-                    if (contents of selected tab of targetWindow) contains "COMMAND_DONE" then
-                        exit repeat
-                    end if
-                end tell
-            end repeat
+    
+    
 
-            -- Capture the output
-            tell application "Terminal"
-                set output to contents of selected tab of targetWindow
-            end tell
+    def run_terminal_command(self, command: str, timeout: int = 30, terminal_title: str = None) -> dict:
+        """
+        Executes a shell command via AppleScript's 'do shell script' to capture output directly.
+        The 'terminal_title' argument is ignored in this approach since 'do shell script' does not
+        open or manage Terminal windows.
+        """
+        start_time = time.time()
+        sanitized_cmd = command.strip().replace('\\', '\\\\').replace('"', '\\"').replace('\0', '')
 
-            return output
-            '''
+        result = {
+            'success': False,
+            'output': '',
+            'error': '',
+            'duration': 0
+        }
 
-            # Execute the AppleScript
-            process = subprocess.run(['osascript', '-e', applescript], capture_output=True, text=True)
+        script = f"""
+        set theOutput to do shell script "{sanitized_cmd}"
+        return theOutput
+        """
 
-            # Check for errors
+        try:
+            applescript_result = self.run_applescript(script)
+            result['success'] = True
+            result['output'] = applescript_result
+        except Exception as e:
+            result['error'] = str(e)
+
+        result['duration'] = time.time() - start_time
+        return result
+
+    def run_applescript(self, script: str) -> str:
+        """
+        Executes an AppleScript and returns its output.
+        """
+        try:
+            process = subprocess.run(['osascript', '-e', script], capture_output=True, text=True)
             if process.returncode != 0:
                 raise Exception(f"AppleScript execution failed: {process.stderr}")
-
-            # Extract the output
-            output = process.stdout
-
-            # Remove the COMMAND_DONE marker from the output
-            output = output.replace('COMMAND_DONE', '').strip()
-
-            return output
+            return process.stdout.strip()
         except Exception as e:
-            return f"Error running terminal command: {e}"
-
-
+            return f"Error running AppleScript: {e}"
 
     def set_conversation_handler(self, handler_list):
         self.conversations = handler_list
@@ -245,9 +237,23 @@ class Functions:
         return f"<thoughts>{thoughts}</thoughts>"
 
     
+    def run_spotlight_search(self, query: str, num_results: int = 30) -> str:
+        """
+        Executes a Spotlight search on macOS and returns the specified number of results.
+        """
+        try:
+            script = f"""
+            set theOutput to do shell script "mdfind \\"{query}\\" | head -n {num_results}"
+            return theOutput
+            """
+            results = self.run_applescript(script)
+            return results
+        except Exception as e:
+            return f"Error running Spotlight search: {e}"
+
     def _initialize_tools(self):
         tools = [
-                {
+            {
                 "type": "function",
                 "function": {
                     "name": "run_terminal_command",
@@ -258,7 +264,7 @@ class Functions:
                             "command": {
                                 "type": "string",
                                 "description": "The terminal command to execute"
-                            }, 
+                            },
                             "terminal_title": {
                                 "type": "string",
                                 "description": "The title of the terminal window where the command will be executed. Default is 'managed_terminal'."
@@ -328,38 +334,76 @@ class Functions:
                 }
             },
             {
-    "type": "function",
-    "function": {
-        "name": "edit_file",
-        "description": "Edits the content of a file between specified markers with new content.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "file_path": {
-                    "type": "string",
-                    "description": "The path to the file to be edited."
-                },
-                "start_marker": {
-                    "type": "string",
-                    "description": "The starting marker of the segment to edit."
-                },
-                "end_marker": {
-                    "type": "string",
-                    "description": "The ending marker of the segment to edit."
-                },
-                "new_code": {
-                    "type": "string",
-                    "description": "The new content to insert between the markers."
-                },
-                "segment_number": {
-                    "type": "integer",
-                    "description": "The segment number to edit if there are multiple segments.",
-                    "default": 1
+                "type": "function",
+                "function": {
+                    "name": "edit_file",
+                    "description": "Edits the content of a file between specified markers with new content.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "file_path": {
+                                "type": "string",
+                                "description": "The path to the file to be edited."
+                            },
+                            "start_marker": {
+                                "type": "string",
+                                "description": "The starting marker of the segment to edit."
+                            },
+                            "end_marker": {
+                                "type": "string",
+                                "description": "The ending marker of the segment to edit."
+                            },
+                            "new_code": {
+                                "type": "string",
+                                "description": "The new content to insert between the markers."
+                            },
+                            "segment_number": {
+                                "type": "integer",
+                                "description": "The segment number to edit if there are multiple segments.",
+                                "default": 1
+                            }
+                        },
+                        "required": ["file_path", "start_marker", "end_marker", "new_code"]
+                    }
                 }
             },
-            "required": ["file_path", "start_marker", "end_marker", "new_code"]
-        }
-    }
-}
+            {
+                "type": "function",
+                "function": {
+                    "name": "run_applescript",
+                    "description": "Executes AppleScript code and returns the output",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "script": {
+                                "type": "string",
+                                "description": "The AppleScript code to execute"
+                            }
+                        },
+                        "required": ["script"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "run_spotlight_search",
+                    "description": "Executes a Spotlight search on macOS and returns the results.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "The search query for Spotlight."
+                            },
+                            "num_results": {
+                                "type": "integer",
+                                "description": "Number of results to return (default: 30)"
+                            }
+                        },
+                        "required": ["query"]
+                    }
+                }
+            }
         ]
         return tools

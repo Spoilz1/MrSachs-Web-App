@@ -12,7 +12,7 @@ class Agent:
         self.messages = [{"role": "system", "content": self.system_message}]
         self.functions = functions_handler
         self.model = model
-        self.tool_recursions = {"current": 0, "max": 15}  # Added max recursions
+        self.tool_recursions = {"current": 0, "max": 20}  # Added max recursions
         self.audio_player = AudioPlayback()
         self.modality = 'text'
         

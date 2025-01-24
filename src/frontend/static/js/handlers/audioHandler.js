@@ -1,4 +1,5 @@
 const audioHandler = {
+    hasAudio: false,
     init: function() {
         this.recordButton = document.getElementById('record-button');
         this.recordButton.addEventListener('click', this.recordAudio.bind(this));
@@ -37,6 +38,8 @@ const audioHandler = {
                 });
 
                 const data = await response.json();
+
+                this.hasAudio = true;
                 console.log('Server response:', data);
             } catch (error) {
                 console.error('Error stopping recording or sending data:', error);

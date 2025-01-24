@@ -14,15 +14,29 @@ const messageHandler = {
         this.autoResize({ target: this.messageInput });
     },
     handleKeyPress: function(event) {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.shiftKey) {
             this.sendMessage();
         }
     },
-    add: function(message, sender = 'auto') {
-        if (message === 400) {
+    add: async function(message, sender = 'auto') {
+        if (message === 400 ) {
             return;
         }
+        // Test the connection before sending the message
+        try {
+            const testResponse = await fetch('/test_connection', {
+                method: 'POST'
+            });
 
+            // If the connection test fails, inform the user
+            if (!testResponse.ok) {
+                return;
+            }
+        } catch (error) {
+            console.error('Connection test failed:', error);
+            return;
+        }
+        
         const messageDiv = document.createElement('div');
         if (sender === 'user') {
             messageDiv.className = 'User';
@@ -38,6 +52,7 @@ const messageHandler = {
         messageDiv.innerHTML = latexHandler.process(message);
         this.chatContainer.appendChild(messageDiv);
         this.chatContainer.scrollTop = this.chatContainer.scrollHeight;
+        
     },
 
     clear: function() { 
@@ -51,7 +66,7 @@ const messageHandler = {
         }
     },
     sendMessage: async function() {
-        if (this.isResponding) {
+        if (this.isResponding || (!this.messageInput.value.trim() && !audioHandler.hasAudio)) {
             return;
         } 
         const messageInputValue = this.messageInput.value;
@@ -80,6 +95,7 @@ const messageHandler = {
             const data = await response.json();
             if (response.ok) {
                 this.add(data.response, 'agent');
+                audioHandler.hasAudio = false;
             } else {
                 console.error('Error:', data.response);
             }

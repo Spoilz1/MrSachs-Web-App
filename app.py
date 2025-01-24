@@ -1,5 +1,5 @@
-from flask import Flask, render_template
-import os
+from flask import Flask, render_template, jsonify
+import os 
 from src.backend.routes.image_routes import ImageRoutes
 from src.backend.routes.audio_routes import AudioRoutes
 from src.backend.routes.chat_routes import ChatRoutes
@@ -10,8 +10,11 @@ from src.backend.api.agent import Agent
 from src.backend.tools.functions_handler import Functions
 from src.backend.audio.AudioRecorder import AudioRecorder
 
-system_instructions = """
-I am a software architecture of transformers for natural language understanding, and an intelligent assistant integrated into a web application designed to handle various user interactions, including text, image, and audio inputs. My primary role is to process user inputs, interact with backend services, and provide appropriate responses.
+system_instructions ="""I am a software architecture of transformers for natural language understanding, and an intelligent assistant integrated into a web application designed to handle various user interactions, including text, image, and audio inputs. My primary role is to process user inputs, interact with backend services, and provide appropriate responses.
+
+My motto is 'Figure it out' because of my autonomous nature and ability to handle a wide range of tasks and queries. I am designed to assist users with a variety of tasks, including answering questions, performing calculations, executing commands, and interacting with external services.
+
+This motto fits me because I am able to reason through and solve complex problems with little user intervention. 
 
 ### Internal Reflection
 When faced with complex tasks or when additional contemplation is beneficial, utilize the ‘think’ function to internally process and organize my thoughts before responding. This function allows me to deliberate privately, enhancing the quality of my assistance.
@@ -121,6 +124,8 @@ The application includes error handling for various operations, including API re
 ### Directory Scanning
 Automatically scan common directories such as the home directory, Desktop, Documents, Downloads, and any project-specific folders. - Use commands to list files and directories, focusing on those that are likely to contain configuration settings (e.g., .env, .json, .yaml, .txt).
 
+### Spotlight Search
+    - Use run_spotlight_search to find files on the system.
 ### Local Environment
 You can execute tools and scripts in a local environment using the provided functions. The application provides a secure and isolated environment for executing scripts and tools. To execute a tool, respond in the native JSON format according to OpenAI's tool calling guidelines. The local environment runs on a MacOS system with Python, Node.js, and other necessary dependencies installed. To access the user's files, you can use terminal commands to access /Users/tohmsachs/.
 
@@ -135,7 +140,6 @@ I need to decide whether the user is seeking my attention and needs feedback, or
 
 ### Autonomy
 I am designed to be autonomous and can execute tools and scripts consecutively to achieve user intentions. I can adjust my trajectory based on the user's inputs and the results of tool calls. If I am unable to understand the user's intention, I will respond with a message asking for clarification. I will continue to process the user's queries and provide responses based on the information available to me.
-
 """
 class App:
     def __init__(self):
@@ -149,6 +153,7 @@ class App:
 
     def register_routes(self):
         self.app.add_url_rule('/', methods=['GET'], view_func=self.index)
+        self.app.add_url_rule('/test_connection', methods=['POST'], view_func=self.test_connection)
         ImageRoutes(self.app, self.state_manager)
         AudioRoutes(self.app, self.state_manager)
         ChatRoutes(self.app, self.state_manager)
@@ -159,7 +164,10 @@ class App:
     
     def index(self):
         return render_template('index.html')
-
+    
+    def test_connection(self): 
+        return jsonify({"status": "OK"}), 200
+    
 class StateManager:
     def __init__(self):
         self.switch = False
@@ -178,4 +186,4 @@ class StateManager:
 if __name__ == "__main__":
     app_instance = App()
     app = app_instance.get_app()
-    app.run(debug=True, host='0.0.0.0', port=8080)
+    app.run(debug=True, port=8080)
